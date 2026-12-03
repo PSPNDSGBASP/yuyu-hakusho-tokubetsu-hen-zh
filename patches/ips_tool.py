@@ -62,7 +62,22 @@ def parse_ips(path):
 
 
 def patch_target_size(recs):
+    """Highest byte offset touched by the patch."""
     return max((r[0] + (1 if r[3] else r[1])) for r in recs)
+
+
+def round_up_pow2(n):
+    """Round up to the next power of two (min 1 byte).
+
+    A patch that ends at e.g. 0x3FFFE1 must still be applied to a full
+    4 MB ROM -- the font banks live at the tail of the last megabyte, so
+    truncating the output to the exact last touched byte would cut them
+    off.  Rounding up to a power of two matches how these ROMs are
+    normally expanded (1 MB -> 2 MB -> 4 MB).
+    """
+    if n <= 1:
+        return 1
+    return 1 << (n - 1).bit_length()
 
 
 def cmd_info(path):
@@ -70,12 +85,14 @@ def cmd_info(path):
     rle = sum(1 for r in recs if r[3])
     written = sum(r[1] for r in recs)
     maxoff = patch_target_size(recs)
+    target = round_up_pow2(maxoff)
     print(f"file        : {os.path.basename(path)}")
     print(f"size        : {len(d)} bytes")
     print(f"sha256      : {hashlib.sha256(d).hexdigest()}")
     print(f"records     : {len(recs)} ({rle} RLE)")
     print(f"bytes written: {written}")
-    print(f"max offset  : 0x{maxoff:X}  -> output ROM size {maxoff} bytes ({maxoff / 1048576:.2f} MB)")
+    print(f"max offset  : 0x{maxoff:X}")
+    print(f"target size : {target} bytes ({target / 1048576:.2f} MB)  [rounded up to power of 2]")
     print()
     print("offset      len   kind")
     for off, ln, val, is_rle in recs:
@@ -85,7 +102,7 @@ def cmd_info(path):
 def cmd_apply(base_path, patch_path, out_path):
     base = open(base_path, "rb").read()
     _, recs = parse_ips(patch_path)
-    need = patch_target_size(recs)
+    need = round_up_pow2(patch_target_size(recs))
     if len(base) > need:
         raise SystemExit(
             f"base ROM is larger than the patch target size ({len(base)} > {need})")
