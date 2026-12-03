@@ -12,13 +12,35 @@
 
 ## 1. 漢化補丁（IPS）
 
-| 語言 | 補丁檔 | 版本 |
-|---|---|---|
-| 繁體中文（台港） | `patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v?.ips` | — |
-| 简体中文 | `patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-CN_v?.ips` | — |
-| 粵語（香港） | `patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-HK_v?.ips` | — |
+| 語言 | 補丁檔 | 版本 | 大小 | SHA-256 |
+|---|---|---|---|---|
+| 繁體中文（台港） | `Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v1.6.ips` | v1.6 | 263,857 B | `e63eca9eaee87ff7596406ffdd54dd119f2ef1d697fb88dfbd216b8d6faf7cfa` |
+| 简体中文 | `Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-CN_v1.6.ips` | v1.6 | 263,857 B | `9f3e6305c60073f4baa1aac5746416661083a331385d2ad7a022e65fd744a74d` |
+| 粵語（香港） | `Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-HK_v1.8.ips` | v1.8 | 263,856 B | `5cf153ee50498e04ba51b9f3ae716ccf8853f3527a313edabf47182f691a462b` |
 
 三個補丁都係標準 IPS 格式（`PATCH` … `EOF`），offset 係 **絕對檔案位置**。
+
+### ⚠️ 一定要由 2 MB 擴容到 4 MB
+
+三隻補丁都會寫入原版 ROM 冇嘅 LoROM bank（`$20` 以上 = 中文字型 blob + 65c816 動態字型引擎），
+所以唔可以直接打落原版 cartridge image：
+
+| | |
+|---|---|
+| 原版 ROM | 2,097,152 B（2 MB，32 banks） |
+| **漢化 ROM（輸出）** | **4,194,304 B（4 MB，64 banks）** |
+| 字型 + 引擎位置 | file `0x200000–0x23FFFB`（262,140 B，LoROM bank `$20–$23`） |
+| 補丁 records | 91–92（29 條 RLE），最高 offset `0x3FFFE1` |
+
+`patches/ips_tool.py` 會自動計最高 offset 再**向上取整到 2 的冪** → 輸出正好 4 MB，唔使手動加 0。
+
+### 打完補丁之後嘅 ROM 校驗
+
+| 語言 | CRC32 | SHA-256 |
+|---|---|---|
+| TW v1.6 | `075b2767` | `5025a04a3b20adfc4908c811aa2d6b713c7ccf2d5edb6bc4ff33e462f4cff645` |
+| CN v1.6 | `23f7f175` | `7c030b376a42f64a7962bafe4b90866e65df17ad26b594659f4c8e72f4df08a5` |
+| HK v1.8 | `68c01fdc` | `1a779291baf4b4a15016543779e18f941cd265297a5919b17a73f2023127f963` |
 
 ---
 
@@ -44,8 +66,8 @@
 ### 用法 A：內置工具（只用 Python 3，冇其他 dependency）⭐ 推薦
 
 ```bash
-python3 patches/ips_tool.py apply "原版.sfc" patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v?.ips out_tw.sfc
-python3 patches/ips_tool.py info  patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v?.ips
+python3 patches/ips_tool.py apply "原版.sfc" patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v1.6.ips out_tw.sfc
+python3 patches/ips_tool.py info  patches/Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v1.6.ips
 python3 patches/ips_tool.py verify out_tw.sfc
 ```
 
@@ -73,9 +95,9 @@ python3 patches/ips_tool.py verify out_tw.sfc
 
 ```
 patches/
-  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v?.ips   繁體中文補丁
-  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-CN_v?.ips   简体中文補丁
-  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-HK_v?.ips   粵語（香港）補丁
+  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-TW_v1.6.ips   繁體中文補丁
+  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-CN_v1.6.ips   简体中文補丁
+  Yu_Yu_Hakusho_Tokubetsu_Hen_ZH-HK_v1.8.ips   粵語（香港）補丁
   ips_tool.py                                打補丁工具（python3，零 dependency）
   打補丁.bat                                  Windows 一鍵打補丁
   IPS格式說明.txt                              IPS 格式 + 擴容說明
